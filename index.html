@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Control de Caja</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <style>
   :root {
     --verde: #2d6a4f;
@@ -670,27 +670,21 @@ function setTipo(t) {
 function previewImg(input) {
   const file = input.files[0];
   if (!file) return;
-  if (file.size > 800000) {
-    const reader = new FileReader();
-    reader.onload = e => comprimirImagen(e.target.result, 0.5);
-    reader.readAsDataURL(file);
-  } else {
-    const reader = new FileReader();
-    reader.onload = e => {
-      imgBase64 = e.target.result;
-      mostrarPreview(imgBase64);
-    };
-    reader.readAsDataURL(file);
-  }
+  // Siempre se comprime la foto (sin importar su tamaño) para que pese poco
+  // y la app cargue rápido en el celular.
+  const reader = new FileReader();
+  reader.onload = e => comprimirImagen(e.target.result, 0.45);
+  reader.readAsDataURL(file);
 }
 
 function comprimirImagen(src, calidad) {
   const img = new Image();
   img.onload = () => {
     const canvas = document.createElement('canvas');
-    const max = 800;
+    const max = 640; // lado más largo en pixeles
     let w = img.width, h = img.height;
-    if (w > max) { h = Math.round(h * max / w); w = max; }
+    const escala = Math.min(1, max / Math.max(w, h));
+    w = Math.round(w * escala); h = Math.round(h * escala);
     canvas.width = w; canvas.height = h;
     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
     imgBase64 = canvas.toDataURL('image/jpeg', calidad);
