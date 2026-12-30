@@ -23,7 +23,7 @@ log('¿Online según el navegador?: ' + navigator.onLine);
   log('--- Probando fetch() al backend ---');
   try {
     const t0 = Date.now();
-    const res = await fetch(API_URL + '?action=getAll&clave=popo');
+    const res = await fetch(API_URL + '?action=getAll');
     const ms = Date.now() - t0;
     log('fetch() respondió en ' + ms + 'ms. status=' + res.status + ' ok=' + res.ok);
     log('Cabecera Access-Control-Allow-Origin: ' + (res.headers.get('access-control-allow-origin') || '(no presente)'));
