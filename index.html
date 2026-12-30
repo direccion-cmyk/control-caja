@@ -466,7 +466,7 @@
     <h1>Control de Caja</h1>
     <p>Ingresa tu clave para acceder</p>
     <input type="password" id="inp-clave" placeholder="••••••••" onkeydown="if(event.key==='Enter')login()" />
-    <button class="btn-login" onclick="login()">Entrar</button>
+    <button class="btn-login" id="btn-login" onclick="login()">Entrar</button>
     <div class="login-error" id="login-error">Clave incorrecta. Intenta de nuevo.</div>
   </div>
 </div>
@@ -566,7 +566,10 @@
 
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbyCOvPcz54LB3GKVAREEsY2YBI2nt4PI5NWHwXhmOuvxZ16MfCw7w2-5ZtZd4v52h1F/exec';
-const CLAVE_CORRECTA = 'popo';
+
+// La clave NUNCA debe escribirse en este archivo: el repositorio es público.
+// La escribe el usuario, vive solo en memoria y la valida el Apps Script.
+let clave = '';
 
 let movimientos = [];
 let tipoActual = 'retiro';
@@ -597,18 +600,37 @@ async function fetchConReintento(url, options, intentos = 3, esperaMs = 1200) {
   throw ultimoError;
 }
 
-function login() {
-  const val = document.getElementById('inp-clave').value;
-  if (val === CLAVE_CORRECTA) {
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    autenticado = true;
-    initFecha();
-    cargarDatos();
-  } else {
-    document.getElementById('login-error').style.display = 'block';
-    document.getElementById('inp-clave').value = '';
+async function login() {
+  const inp = document.getElementById('inp-clave');
+  const btn = document.getElementById('btn-login');
+  const error = document.getElementById('login-error');
+  const val = inp.value;
+  if (!val || btn.disabled) return;
+
+  btn.disabled = true;
+  btn.textContent = 'Verificando...';
+  error.style.display = 'none';
+  try {
+    const res = await fetchConReintento(`${API_URL}?action=getAll&clave=${encodeURIComponent(val)}`);
+    const json = await res.json();
+    if (json.ok) {
+      clave = val;
+      autenticado = true;
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      initFecha();
+      mostrarDatos(json);
+    } else {
+      error.textContent = 'Clave incorrecta. Intenta de nuevo.';
+      error.style.display = 'block';
+    }
+    inp.value = '';
+  } catch (e) {
+    error.textContent = 'No se pudo conectar. Intenta de nuevo.';
+    error.style.display = 'block';
   }
+  btn.disabled = false;
+  btn.textContent = 'Entrar';
 }
 
 function initFecha() {
@@ -641,24 +663,12 @@ function recalcular() {
   document.getElementById('met-movs').textContent = `${movimientos.length} movimiento(s)`;
 }
 
-async function cargarDatos() {
-  setStatus('loading', 'Cargando...');
-  try {
-    const res = await fetchConReintento(`${API_URL}?action=getAll&clave=${CLAVE_CORRECTA}`);
-    const json = await res.json();
-    if (json.ok) {
-      movimientos = json.data || [];
-      movimientos.sort((a, b) => Number(b.id) - Number(a.id));
-      renderHistorial();
-      recalcular();
-      setStatus('ok', `Sincronizado · ${movimientos.length} registro(s)`);
-    } else {
-      setStatus('err', 'Error al cargar');
-    }
-  } catch(e) {
-    setStatus('err', 'Sin conexión');
-    renderHistorial();
-  }
+function mostrarDatos(json) {
+  movimientos = json.data || [];
+  movimientos.sort((a, b) => Number(b.id) - Number(a.id));
+  renderHistorial();
+  recalcular();
+  setStatus('ok', `Sincronizado · ${movimientos.length} registro(s)`);
 }
 
 function setTipo(t) {
@@ -730,7 +740,7 @@ async function agregar() {
   try {
     const res = await fetchConReintento(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'add', clave: CLAVE_CORRECTA, ...mov })
+      body: JSON.stringify({ action: 'add', clave, ...mov })
     });
     const json = await res.json();
     if (json.ok) {
@@ -759,7 +769,7 @@ async function eliminar(id) {
   try {
     const res = await fetchConReintento(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'delete', clave: CLAVE_CORRECTA, id })
+      body: JSON.stringify({ action: 'delete', clave, id })
     });
     const json = await res.json();
     if (json.ok) {
@@ -859,7 +869,7 @@ async function verFoto(id) {
   modalBg.classList.add('open');
 
   try {
-    const res = await fetchConReintento(`${API_URL}?action=getFoto&id=${id}&clave=${CLAVE_CORRECTA}`);
+    const res = await fetchConReintento(`${API_URL}?action=getFoto&id=${id}&clave=${encodeURIComponent(clave)}`);
     const json = await res.json();
     if (json.ok && json.imagen) {
       mov.imagenCache = json.imagen;
